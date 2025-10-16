@@ -1,111 +1,89 @@
 'use client';
-import { useState } from 'react';
 
-export default function Page() {
+import React, { useState } from 'react';
+
+const WEB_APP_URL =
+  'https://script.google.com/macros/s/AKfycbzXecXnJCfFqVEJ2bVvFVctWP8jDrYQqCbEy0vST4WjSdEUsz8o7XMaQVg1TrSx-tPr/exec';
+
+export default function Home() {
   const [phone, setPhone] = useState('');
   const [consent, setConsent] = useState(false);
-  const [status, setStatus] = useState<'idle'|'loading'|'ok'|'error'>('idle');
-  const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setStatus('loading');
-    setMessage('');
+  // 간단한 전화번호 유효성(숫자 8~13자리 허용)
+  const isValidPhone = (v: string) => /^\d{8,13}$/.test(v.replace(/\D/g, ''));
+
+  async function submitPhoneNumber(p: string, c: boolean) {
+    if (!isValidPhone(p)) {
+      alert('전화번호를 숫자로 정확히 입력해주세요.');
+      return;
+    }
+    if (!c) {
+      alert('개인정보 수집 및 이용에 동의해주세요.');
+      return;
+    }
     try {
-      const res = await fetch('/api/submit', {
+      setLoading(true);
+      await fetch(WEB_APP_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, consent })
+        mode: 'no-cors',
+        headers: {
+          // ✅ no-cors 에서 허용되는 simple content-type
+          'Content-Type': 'text/plain',
+        },
+        body: JSON.stringify({
+          phone: p,
+          consent: c,
+          time: new Date().toISOString(),
+        }),
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || '제출 실패');
-      setStatus('ok');
-      setMessage('신청이 완료되었습니다!');
+
+      alert('접수되었습니다. 감사합니다!');
       setPhone('');
       setConsent(false);
-    } catch (err: any) {
-      setStatus('error');
-      setMessage(err.message);
+    } catch (error) {
+      console.error(error);
+      alert('서버 오류가 발생했습니다. 잠시 후 다시 시도해주세요.');
+    } finally {
+      setLoading(false);
     }
   }
 
-  // 배경에 보이는 로또공 6개의 위치(겹치지 않게 고정)
-  const balls = [
-    { top: '6%', left: '12%' },
-    { top: '26%', left: '72%' },
-    { top: '52%', left: '40%' },
-    { top: '74%', left: '80%' },
-    { top: '20%', left: '52%' },
-    { top: '62%', left: '20%' },
-  ];
-
   return (
-    <main className="relative min-h-screen overflow-hidden">
-      {/* 배경 그라데이션 */}
-      <div className="absolute inset-0 bg-gradient-to-br from-teal-400 via-sky-500 to-blue-700" />
+    <main className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-br from-cyan-300 to-blue-700">
+      <div className="w-full max-w-md rounded-2xl bg-white/95 p-8 shadow-2xl">
+        <h1 className="text-center text-3xl font-extrabold text-green-700 mb-1">카일로또</h1>
+        <p className="text-center text-sm text-amber-600 mb-6">인생역전 · 서민탈출</p>
+        <h2 className="text-center text-xl md:text-2xl font-bold mb-6">
+          로또 1등 예상번호 받아보세요
+        </h2>
 
-      {/* 배경 로또공 6개 */}
-      <div className="pointer-events-none absolute inset-0">
-        {balls.map((pos, i) => (
-          <div
-            key={i}
-            className="absolute w-28 h-28 md:w-32 md:h-32 rounded-full bg-white/15 backdrop-blur-sm flex items-center justify-center shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
-            style={{ top: pos.top, left: pos.left }}
-          >
-            <span className="text-white/70 text-5xl md:text-6xl font-extrabold select-none">?</span>
-          </div>
-        ))}
-      </div>
+        <input
+          type="tel"
+          inputMode="numeric"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          placeholder="전화번호 입력 (숫자만)"
+          className="w-full rounded border border-gray-300 p-3 mb-3 text-black focus:outline-none focus:ring-2 focus:ring-blue-400"
+        />
 
-      {/* 중앙 카드 */}
-      <div className="relative z-10 flex items-center justify-center p-6 min-h-screen">
-        <div className="w-full max-w-md bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl p-8">
-          <h1 className="text-3xl font-extrabold text-center text-green-700">카일로또</h1>
-          <p className="text-center text-sm font-semibold text-yellow-500 mt-2">인생역전 · 서민탈출</p>
-          <h2 className="text-xl md:text-2xl font-bold text-center mt-4">로또 1등 예상번호 받아보세요</h2>
+        <label className="flex items-center gap-2 text-sm mb-5">
+          <input
+            type="checkbox"
+            checked={consent}
+            onChange={(e) => setConsent(e.target.checked)}
+            className="h-4 w-4"
+          />
+          [필수] 개인정보 수집 및 이용에 동의합니다.
+        </label>
 
-          <form onSubmit={submit} className="mt-6 space-y-4">
-            <div>
-              <input
-                type="tel"
-                inputMode="tel"
-                placeholder="전화번호 입력"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className="w-full rounded-2xl border border-gray-200 px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                required
-              />
-            </div>
-
-            <label className="flex items-start gap-2 text-sm text-gray-700">
-              <input
-                type="checkbox"
-                checked={consent}
-                onChange={(e) => setConsent(e.target.checked)}
-                className="mt-1"
-                required
-              />
-              <span>[필수] 개인정보 수집 및 이용에 동의합니다.</span>
-            </label>
-
-            <button
-              type="submit"
-              disabled={status === 'loading'}
-              className="w-full rounded-2xl bg-gradient-to-r from-indigo-500 to-blue-600 text-white font-bold py-3 hover:scale-[1.02] active:scale-[0.99] transition disabled:opacity-60"
-            >
-              {status === 'loading' ? '전송 중…' : '확인'}
-            </button>
-
-            {status !== 'idle' && (
-              <p className={
-                status === 'ok' ? 'text-green-600 text-sm' :
-                status === 'error' ? 'text-red-600 text-sm' : 'text-gray-600 text-sm'
-              }>
-                {message}
-              </p>
-            )}
-          </form>
-        </div>
+        <button
+          onClick={() => submitPhoneNumber(phone, consent)}
+          disabled={loading}
+          className="w-full rounded bg-blue-600 py-3 text-white font-semibold hover:bg-blue-700 disabled:opacity-60"
+        >
+          {loading ? '전송 중...' : '확인'}
+        </button>
       </div>
     </main>
   );
